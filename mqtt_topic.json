@@ -1,0 +1,873 @@
+[
+    {
+        "id": "e6450732a28cc578",
+        "type": "tab",
+        "label": "Flujo 4",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "7b0b2af78b4e8f5e",
+        "type": "comment",
+        "z": "e6450732a28cc578",
+        "name": "1) Suscripción a iot/datos/zip con salida Buffer y descompresión msgpack",
+        "info": "",
+        "x": 300,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "a99817984293b069",
+        "type": "mqtt in",
+        "z": "e6450732a28cc578",
+        "name": "iot/datos/zip",
+        "topic": "iot/datos/zip",
+        "qos": "0",
+        "datatype": "buffer",
+        "broker": "",
+        "nl": false,
+        "rap": false,
+        "inputs": 0,
+        "x": 130,
+        "y": 120,
+        "wires": [
+            [
+                "9254ec2c18a78c8e",
+                "3b5536140059e9f8"
+            ]
+        ]
+    },
+    {
+        "id": "3b5536140059e9f8",
+        "type": "debug",
+        "z": "e6450732a28cc578",
+        "name": "buffer recibido",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 360,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "9254ec2c18a78c8e",
+        "type": "function",
+        "z": "e6450732a28cc578",
+        "name": "Guardar tamaño comprimido",
+        "func": "// Tamaño del buffer recibido ANTES de descomprimir.\n// Se guarda en un campo nuevo del mensaje para usarlo al final del flujo.\nif (!Buffer.isBuffer(msg.payload)) {\n    node.warn(\"No llega un Buffer: el MQTT in debe tener salida 'a Buffer'\");\n    return null;\n}\nmsg.tamanos = { comprimido: msg.payload.length };   // bytes\nnode.status({ text: \"comprimido: \" + msg.tamanos.comprimido + \" B\" });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 390,
+        "y": 120,
+        "wires": [
+            [
+                "9c4b7e792bec1b12"
+            ]
+        ]
+    },
+    {
+        "id": "9c4b7e792bec1b12",
+        "type": "msgpack",
+        "z": "e6450732a28cc578",
+        "name": "descomprimir msgpack",
+        "property": "payload",
+        "x": 650,
+        "y": 120,
+        "wires": [
+            [
+                "f223458de24dea90"
+            ]
+        ]
+    },
+    {
+        "id": "f223458de24dea90",
+        "type": "json",
+        "z": "e6450732a28cc578",
+        "name": "asegurar objeto JS",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 870,
+        "y": 120,
+        "wires": [
+            [
+                "a500975e7d1d11fe",
+                "79d9ceba63f842da"
+            ]
+        ]
+    },
+    {
+        "id": "79d9ceba63f842da",
+        "type": "debug",
+        "z": "e6450732a28cc578",
+        "name": "JSON descomprimido (msg completo)",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1190,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "a500975e7d1d11fe",
+        "type": "function",
+        "z": "e6450732a28cc578",
+        "name": "Tamaño descomprimido y % compresión",
+        "func": "// msg.payload es ya un objeto JavaScript (nodo json en modo \"objeto\").\n// Tamaño del JSON descomprimido convertido en cadena:\nconst cadena = JSON.stringify(msg.payload);\nmsg.tamanos.descomprimido = Buffer.byteLength(cadena, \"utf8\");   // bytes (= .length si es ASCII)\n\n// Porcentaje de compresión = (1 - comprimido / descomprimido) x 100\nmsg.tamanos.compresion = (1 - msg.tamanos.comprimido / msg.tamanos.descomprimido) * 100;\n\nnode.status({ text: msg.tamanos.comprimido + \" B -> \" + msg.tamanos.descomprimido +\n                    \" B (\" + msg.tamanos.compresion.toFixed(1) + \" %)\" });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1200,
+        "y": 120,
+        "wires": [
+            [
+                "2e63dab48678150f",
+                "130d55c9f539b6ad",
+                "a2e6e791f467c523",
+                "7b63abe9c8c17be8"
+            ]
+        ]
+    },
+    {
+        "id": "4883bb40c0541fec",
+        "type": "comment",
+        "z": "e6450732a28cc578",
+        "name": "2) Temperatura (t) y % compresión",
+        "info": "",
+        "x": 1640,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "2e63dab48678150f",
+        "type": "change",
+        "z": "e6450732a28cc578",
+        "name": "Extraer temperatura (t)",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "payload.t",
+                "tot": "msg"
+            },
+            {
+                "t": "set",
+                "p": "topic",
+                "pt": "msg",
+                "to": "temperatura",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1640,
+        "y": 120,
+        "wires": [
+            [
+                "0f26fdbc942c22bf",
+                "8ec96697b1372194",
+                "375a4ade9eb36755"
+            ]
+        ]
+    },
+    {
+        "id": "0f26fdbc942c22bf",
+        "type": "ui-gauge",
+        "z": "e6450732a28cc578",
+        "name": "",
+        "group": "49a46709f1002810",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Temperatura",
+        "alwaysShowTitle": false,
+        "units": "ºC",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "30.0",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "40.0",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": 50,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 1890,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8ec96697b1372194",
+        "type": "ui-chart",
+        "z": "e6450732a28cc578",
+        "group": "49a46709f1002810",
+        "name": "",
+        "label": "Temperatura (última hora)",
+        "order": 2,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "",
+        "ymax": "",
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": 1,
+        "removeOlderUnit": "3600",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095ff",
+            "#ff7f0e",
+            "#2ca02c"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 6,
+        "height": 4,
+        "className": "",
+        "interpolation": "linear",
+        "x": 1930,
+        "y": 140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "7b63abe9c8c17be8",
+        "type": "function",
+        "z": "e6450732a28cc578",
+        "name": "fecha/hora de recepción",
+        "func": "var semana = [\"Domingo\",\"Lunes\",\"Martes\",\"Miércoles\",\"Jueves\",\"Viernes\",\"Sábado\"];\nvar ahora = new Date();\nmsg.payload = semana[ahora.getDay()] + \", \" +\n    ahora.toLocaleString('es-ES', { timeZone: 'Europe/Madrid', hour12: false });\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1650,
+        "y": 280,
+        "wires": [
+            [
+                "2d37ba24e44e11a0"
+            ]
+        ]
+    },
+    {
+        "id": "2d37ba24e44e11a0",
+        "type": "ui-text",
+        "z": "e6450732a28cc578",
+        "group": "49a46709f1002810",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "",
+        "label": "Último dato",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1900,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "a2e6e791f467c523",
+        "type": "change",
+        "z": "e6450732a28cc578",
+        "name": "% compresión (1 decimal)",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "$round(tamanos.compresion, 1)",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1650,
+        "y": 340,
+        "wires": [
+            [
+                "3e18b53d697cee64"
+            ]
+        ]
+    },
+    {
+        "id": "3e18b53d697cee64",
+        "type": "ui-gauge",
+        "z": "e6450732a28cc578",
+        "name": "",
+        "group": "f085ceee2ba182f8",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-34",
+        "gstyle": "rounded",
+        "title": "Compresión",
+        "alwaysShowTitle": false,
+        "units": "%",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "20",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "40",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": 100,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 1900,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "130d55c9f539b6ad",
+        "type": "change",
+        "z": "e6450732a28cc578",
+        "name": "texto de tamaños",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "\"Comprimido: \" & $string(tamanos.comprimido) & \" B · Descomprimido: \" & $string(tamanos.descomprimido) & \" B · Compresión: \" & $string($round(tamanos.compresion, 1)) & \" %\"",
+                "tot": "jsonata"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1640,
+        "y": 400,
+        "wires": [
+            [
+                "053dea29b7caf4ea"
+            ]
+        ]
+    },
+    {
+        "id": "053dea29b7caf4ea",
+        "type": "ui-text",
+        "z": "e6450732a28cc578",
+        "group": "f085ceee2ba182f8",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "",
+        "label": "Tamaños",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 1900,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "cb9a1aaf33b11288",
+        "type": "comment",
+        "z": "e6450732a28cc578",
+        "name": "3) Umbral de alarma",
+        "info": "",
+        "x": 170,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "fe6de452eca0c863",
+        "type": "inject",
+        "z": "e6450732a28cc578",
+        "name": "umbral inicial 30 ºC",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "payload": "30",
+        "payloadType": "num",
+        "x": 190,
+        "y": 360,
+        "wires": [
+            [
+                "e986a8b388cb9732"
+            ]
+        ]
+    },
+    {
+        "id": "e986a8b388cb9732",
+        "type": "ui-slider",
+        "z": "e6450732a28cc578",
+        "group": "d4aa0a5668db3a6d",
+        "name": "Umbral temperatura",
+        "label": "Umbral de alarma (ºC)",
+        "tooltip": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "passthru": true,
+        "outs": "end",
+        "topic": "topic",
+        "topicType": "msg",
+        "thumbLabel": "true",
+        "showTicks": "always",
+        "min": "0",
+        "max": "50",
+        "step": "0.5",
+        "className": "",
+        "iconPrepend": "",
+        "iconAppend": "",
+        "color": "",
+        "colorTrack": "",
+        "colorThumb": "",
+        "showTextField": true,
+        "x": 400,
+        "y": 360,
+        "wires": [
+            [
+                "a6c8d43ba88d6cf7"
+            ]
+        ]
+    },
+    {
+        "id": "a6c8d43ba88d6cf7",
+        "type": "change",
+        "z": "e6450732a28cc578",
+        "name": "flow.umbral (y global.umbral)",
+        "rules": [
+            {
+                "t": "set",
+                "p": "umbral",
+                "pt": "flow",
+                "to": "payload",
+                "tot": "msg"
+            },
+            {
+                "t": "set",
+                "p": "umbral",
+                "pt": "global",
+                "to": "payload",
+                "tot": "msg"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 630,
+        "y": 360,
+        "wires": [
+            [
+                "9828b969625a4326"
+            ]
+        ]
+    },
+    {
+        "id": "9828b969625a4326",
+        "type": "ui-text",
+        "z": "e6450732a28cc578",
+        "group": "d4aa0a5668db3a6d",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "",
+        "label": "Umbral actual (ºC)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 870,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "e771aee99834421f",
+        "type": "comment",
+        "z": "e6450732a28cc578",
+        "name": "4) Comprobación alarma con temperatura",
+        "info": "",
+        "x": 2040,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "375a4ade9eb36755",
+        "type": "function",
+        "z": "e6450732a28cc578",
+        "name": "¿temperatura > umbral?",
+        "func": "// Se ejecuta con CADA temperatura recibida.\n// Salida 1: mensaje de alerta para iot/alertas (solo si hay alarma)\n// Salida 2: texto para el dashboard (siempre)\nconst umbral = Number(flow.get(\"umbral\"));\nconst t = Number(msg.payload);\nif (isNaN(umbral) || isNaN(t)) {\n    node.status({ fill: \"yellow\", shape: \"ring\", text: \"sin umbral o sin dato\" });\n    return null;\n}\nconst alarma = t > umbral;\nconst textoMsg = { payload: alarma\n    ? \"ALARMA ACTIVADA: \" + t + \" ºC > \" + umbral + \" ºC\"\n    : \"Sin alarma (\" + t + \" ºC <= \" + umbral + \" ºC)\" };\n\nif (alarma) {\n    node.status({ fill: \"red\", shape: \"dot\", text: \"ALARMA \" + t + \" > \" + umbral });\n    const alerta = { payload: {\n        alarma: true,\n        temperatura: t,\n        umbral: umbral,\n        nombre: \"David Sánchez Jiménez\",\n        fecha: new Date().toISOString()\n    } };\n    return [alerta, textoMsg];\n}\nnode.status({ fill: \"green\", shape: \"dot\", text: \"OK \" + t + \" <= \" + umbral });\nreturn [null, textoMsg];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1930,
+        "y": 200,
+        "wires": [
+            [
+                "c2ad2ae77f7fbba6",
+                "f4b292e4319d51bf"
+            ],
+            [
+                "a8378c3f187f7878"
+            ]
+        ]
+    },
+    {
+        "id": "c2ad2ae77f7fbba6",
+        "type": "mqtt out",
+        "z": "e6450732a28cc578",
+        "name": "iot/alertas",
+        "topic": "iot/alertas",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "",
+        "x": 2180,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "f4b292e4319d51bf",
+        "type": "debug",
+        "z": "e6450732a28cc578",
+        "name": "alerta enviada",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 2190,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "a8378c3f187f7878",
+        "type": "ui-text",
+        "z": "e6450732a28cc578",
+        "group": "d4aa0a5668db3a6d",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "",
+        "label": "Estado",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 18,
+        "color": "#c62828",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 2180,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "e8b5df6a911a1685",
+        "type": "comment",
+        "z": "e6450732a28cc578",
+        "name": "Simulador de prueba",
+        "info": "",
+        "x": 170,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "415bc52a746b036f",
+        "type": "inject",
+        "z": "e6450732a28cc578",
+        "name": "dato de prueba {\"t\":27.5,...}",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "0.1",
+        "topic": "",
+        "payload": "{\"t\":27.5,\"h\":48,\"dispositivo\":\"sim\",\"datos\":{\"presion\":1013.2,\"luz\":512}}",
+        "payloadType": "json",
+        "x": 210,
+        "y": 560,
+        "wires": [
+            [
+                "c6a42f031614c65f"
+            ]
+        ]
+    },
+    {
+        "id": "c6a42f031614c65f",
+        "type": "msgpack",
+        "z": "e6450732a28cc578",
+        "name": "comprimir (objeto -> buffer)",
+        "property": "payload",
+        "x": 510,
+        "y": 560,
+        "wires": [
+            [
+                "9254ec2c18a78c8e"
+            ]
+        ]
+    },
+    {
+        "id": "49a46709f1002810",
+        "type": "ui-group",
+        "name": "Temperatura",
+        "page": "47281302d2093a2e",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "f085ceee2ba182f8",
+        "type": "ui-group",
+        "name": "Compresión msgpack",
+        "page": "47281302d2093a2e",
+        "width": 6,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "d4aa0a5668db3a6d",
+        "type": "ui-group",
+        "name": "Alarma",
+        "page": "47281302d2093a2e",
+        "width": 6,
+        "height": 1,
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false,
+        "groupType": "default"
+    },
+    {
+        "id": "47281302d2093a2e",
+        "type": "ui-page",
+        "name": "Examen Ej.1",
+        "ui": "3b21884c29129a73",
+        "path": "/examen",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "64146b4e7d901f8d",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 3
+            },
+            {
+                "name": "Tablet",
+                "px": 576,
+                "cols": 6
+            },
+            {
+                "name": "Small Desktop",
+                "px": 768,
+                "cols": 9
+            },
+            {
+                "name": "Desktop",
+                "px": 1024,
+                "cols": 12
+            }
+        ],
+        "order": 1,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "3b21884c29129a73",
+        "type": "ui-base",
+        "name": "My Dashboard",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "64146b4e7d901f8d",
+        "type": "ui-theme",
+        "name": "Default Theme",
+        "colors": {
+            "surface": "#fcfcfd",
+            "primary": "#0d74ce",
+            "bgPage": "#f9f9fb",
+            "groupBg": "#ffffff",
+            "groupOutline": "#d9d9e0"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "66a3118f46d2196b",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-node-msgpack": "1.2.1",
+            "@flowfuse/node-red-dashboard": "1.31.0"
+        }
+    }
+]
